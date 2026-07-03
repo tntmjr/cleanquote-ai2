@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Color Connect</title>
+<style>
+  :root {
+    --bg-top: #eef2f7;
+    --bg-bottom: #dbe3ee;
+    --panel: #ffffff;
+    --ink: #2a2f3a;
+    --muted: #8892a3;
+    --ring: #c7d0de;
+    --neon-blue: #2979ff;
+    --crimson-red: #ff3b5c;
+    --emerald-green: #10b981;
+    --shadow: 0 10px 30px rgba(30, 41, 59, 0.12);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 100vh;
+    padding: 16px 12px 20px;
+    gap: 14px;
+    user-select: none;
+  }
+
+  /* ---------- Header / IQ Meter ---------- */
+  .header {
+    width: 100%;
+    max-width: 420px;
+    background: var(--panel);
+    border-radius: 18px;
+    padding: 14px 18px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--ink);
+  }
+
+  .level-badge {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, var(--neon-blue), #6a5cff);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  .iq-meter {
+    position: relative;
+    width: 100%;
+    height: 10px;
+    background: #eef1f6;
+    border-radius: 999px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  .iq-fill {
+    height: 100%;
+    width: 34%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--emerald-green), var(--neon-blue), var(--crimson-red));
+    transition: width 0.5s ease;
+  }
+
+  .iq-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* ---------- Board ---------- */
+  .board-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 400px;
+    background: var(--panel);
+    border-radius: 24px;
+    box-shadow: var(--shadow);
+    padding: 10px;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 18px;
+    touch-action: none;
+    background: radial-gradient(circle at 50% 42%, #fbfcfe 0%, #f3f5f9 70%, #eef1f6 100%);
+  }
+
+  /* ---------- Win overlay ---------- */
+  .overlay {
+    position: absolute;
+    inset: 10px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(3px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+    text-align: center;
+    padding: 20px;
+  }
+
+  .overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .overlay .trophy {
+    font-size: 46px;
+    animation: pop 0.5s ease;
+  }
+
+  @keyframes pop {
+    0% { transform: scale(0.4); opacity: 0; }
+    60% { transform: scale(1.15); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+
+  .overlay h2 {
+    margin: 0;
+    font-size: 24px;
+    color: var(--ink);
+    letter-spacing: 0.3px;
+  }
+
+  .overlay p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .btn {
+    border: none;
+    outline: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    padding: 12px 26px;
+    border-radius: 999px;
+    color: #fff;
+    background: linear-gradient(135deg, var(--neon-blue), #6a5cff);
+    box-shadow: 0 8px 18px rgba(41, 121, 255, 0.35);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .btn:active {
+    transform: scale(0.96);
+    box-shadow: 0 4px 10px rgba(41, 121, 255, 0.3);
+  }
+
+  .btn.secondary {
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    border: 1px solid var(--ring);
+  }
+
+  /* ---------- Footer controls ---------- */
+  .footer {
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    max-width: 400px;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div class="header-top">
+      <div class="title">🧠 Color Connect</div>
+      <div class="level-badge" id="levelBadge">LEVEL 1</div>
+    </div>
+    <div class="iq-meter"><div class="iq-fill" id="iqFill"></div></div>
+    <div class="iq-labels">
+      <span>IQ Meter</span>
+      <span id="iqPercent">Progress: 0%</span>
+    </div>
+  </div>
+
+  <div class="board-wrap">
+    <canvas id="board" width="400" height="500"></canvas>
+    <div class="overlay" id="winOverlay">
+      <div class="trophy">🏆</div>
+      <h2>Level Cleared!</h2>
+      <p>All pairs connected without a single crossing. Nice wiring.</p>
+      <button class="btn" id="overlayResetBtn">Reset</button>
+    </div>
+  </div>
+
+  <p class="hint">Drag from a starting node to the matching outer node. Lines can't cross — a bad move resets your current line.</p>
+
+  <div class="footer">
+    <button class="btn secondary" id="resetBtn">Reset Level</button>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const COLORS = {
+    blue:  '#2979ff',
+    red:   '#ff3b5c',
+    green: '#10b981'
+  };
+  const COLOR_GLOW = {
+    blue:  'rgba(41, 121, 255, 0.35)',
+    red:   'rgba(255, 59, 92, 0.35)',
+    green: 'rgba(16, 185, 129, 0.35)'
+  };
+
+  const NODE_RADIUS = 16;
+  const HIT_RADIUS = 26;
+  const LINE_WIDTH = 14;
+
+  // Ring geometry
+  const ringCenter = { x: W / 2, y: H / 2 - 10 };
+  const ringRadius = 150;
+
+  // Nodes: id, color, x, y, type ('outer' | 'inner')
+  let nodes = [];
+
+  function buildNodes() {
+    nodes = [
+      { id: 'outer-top',    color: 'blue',  type: 'outer', x: ringCenter.x, y: ringCenter.y - ringRadius },
+      { id: 'outer-bottom', color: 'red',   type: 'outer', x: ringCenter.x, y: ringCenter.y + ringRadius },
+      { id: 'outer-left',   color: 'green', type: 'outer', x: ringCenter.x - ringRadius, y: ringCenter.y },
+      { id: 'outer-right',  color: 'green', type: 'outer', x: ringCenter.x + ringRadius, y: ringCenter.y },
+      { id: 'inner-left',   color: 'blue',  type: 'inner', x: ringCenter.x - 55, y: ringCenter.y + 10 },
+      { id: 'inner-right',  color: 'red',   type: 'inner', x: ringCenter.x + 55, y: ringCenter.y + 10 }
+    ];
+  }
+  buildNodes();
+
+  // pairs required to win: each color must have exactly one locked connection
+  const REQUIRED_COLORS = ['blue', 'red', 'green'];
+
+  // locked connections: { color, from: {x,y}, to: {x,y}, fromId, toId }
+  let lockedLines = [];
+
+  // active drag state
+  let dragging = false;
+  let dragColor = null;
+  let dragStartNode = null;
+  let dragCurrentPos = null;
+  let dragPath = []; // path points for smoothness
+
+  let won = false;
+
+  function getNodeById(id) {
+    return nodes.find(n => n.id === id);
+  }
+
+  function findNodeAt(x, y, excludeId) {
+    for (const n of nodes) {
+      if (excludeId && n.id === excludeId) continue;
+      const dx = n.x - x, dy = n.y - y;
+      if (Math.sqrt(dx * dx + dy * dy) <= HIT_RADIUS) return n;
+    }
+    return null;
+  }
+
+  // ---------- Geometry helpers for crossing detection ----------
+  function ccw(ax, ay, bx, by, cx, cy) {
+    return (cy - ay) * (bx - ax) - (by - ay) * (cx - ax);
+  }
+
+  function segmentsIntersect(p1, p2, p3, p4) {
+    const d1 = ccw(p3.x, p3.y, p4.x, p4.y, p1.x, p1.y);
+    const d2 = ccw(p3.x, p3.y, p4.x, p4.y, p2.x, p2.y);
+    const d3 = ccw(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+    const d4 = ccw(p1.x, p1.y, p2.x, p2.y, p4.x, p4.y);
+
+    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+        ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+      return true;
+    }
+    return false;
+  }
+
+  // check if a polyline (array of points) crosses a straight locked line segment,
+  // ignoring intersections that occur merely at shared endpoints (nodes)
+  function polylineCrossesSegment(points, segA, segB, tolerance) {
+    for (let i = 0; i < points.length - 1; i++) {
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      // skip tiny segments near shared endpoints to avoid false positives at nodes
+      if (distToSegment(segA, p1, p2) < tolerance || distToSegment(segB, p1, p2) < tolerance) {
+        // still check proper crossing away from endpoints below
+      }
+      if (segmentsIntersect(p1, p2, segA, segB)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function distToSegment(p, a, b) {
+    const l2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+    if (l2 === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+    let t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2;
+    t = Math.max(0, Math.min(1, t));
+    const projX = a.x + t * (b.x - a.x);
+    const projY = a.y + t * (b.y - a.y);
+    return Math.hypot(p.x - projX, p.y - projY);
+  }
+
+  function currentPathCrossesLockedLines(points) {
+    for (const line of lockedLines) {
+      if (polylineCrossesSegment(points, line.from, line.to, NODE_RADIUS)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // ---------- Input handling ----------
+  function getPointerPos(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    let clientX, clientY;
+    if (evt.touches && evt.touches.length) {
+      clientX = evt.touches[0].clientX;
+      clientY = evt.touches[0].clientY;
+    } else if (evt.changedTouches && evt.changedTouches.length) {
+      clientX = evt.changedTouches[0].clientX;
+      clientY = evt.changedTouches[0].clientY;
+    } else {
+      clientX = evt.clientX;
+      clientY = evt.clientY;
+    }
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY
+    };
+  }
+
+  function isColorAlreadyLocked(color) {
+    return lockedLines.some(l => l.color === color);
+  }
+
+  function startDrag(pos) {
+    if (won) return;
+    const node = findNodeAt(pos.x, pos.y);
+    if (!node) return;
+    if (isColorAlreadyLocked(node.color)) return; // already connected
+
+    dragging = true;
+    dragColor = node.color;
+    dragStartNode = node;
+    dragCurrentPos = { x: node.x, y: node.y };
+    dragPath = [{ x: node.x, y: node.y }];
+  }
+
+  function moveDrag(pos) {
+    if (!dragging) return;
+
+    dragCurrentPos = pos;
+    const lastPoint = dragPath[dragPath.length - 1];
+    const dist = Math.hypot(pos.x - lastPoint.x, pos.y - lastPoint.y);
+    if (dist > 2) {
+      dragPath.push({ x: pos.x, y: pos.y });
+    }
+
+    // check collision with locked lines
+    if (currentPathCrossesLockedLines(dragPath)) {
+      resetDrag();
+      return;
+    }
+
+    // check collision with a wrong-color node passed over (not the target)
+    for (const n of nodes) {
+      if (n.id === dragStartNode.id) continue;
+      const dx = n.x - pos.x, dy = n.y - pos.y;
+      if (Math.sqrt(dx * dx + dy * dy) <= NODE_RADIUS) {
+        if (n.color !== dragColor) {
+          // touching a node of the wrong color cancels the attempt
+          resetDrag();
+          return;
+        }
+      }
+    }
+  }
+
+  function endDrag(pos) {
+    if (!dragging) return;
+
+    const target = findNodeAt(pos.x, pos.y, dragStartNode.id);
+    if (
+      target &&
+      target.color === dragColor &&
+      target.id !== dragStartNode.id &&
+      !isColorAlreadyLocked(dragColor)
+    ) {
+      // snap final path to the exact target center
+      dragPath.push({ x: target.x, y: target.y });
+
+      if (currentPathCrossesLockedLines(dragPath)) {
+        resetDrag();
+        return;
+      }
+
+      lockedLines.push({
+        color: dragColor,
+        from: { x: dragStartNode.x, y: dragStartNode.y },
+        to: { x: target.x, y: target.y },
+        fromId: dragStartNode.id,
+        toId: target.id
+      });
+
+      resetDrag();
+      updateProgress();
+      checkWin();
+      return;
+    }
+
+    resetDrag();
+  }
+
+  function resetDrag() {
+    dragging = false;
+    dragColor = null;
+    dragStartNode = null;
+    dragCurrentPos = null;
+    dragPath = [];
+  }
+
+  // Mouse events
+  canvas.addEventListener('mousedown', (e) => {
+    startDrag(getPointerPos(e));
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (dragging) moveDrag(getPointerPos(e));
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (dragging) endDrag(getPointerPos(e));
+  });
+
+  // Touch events
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    startDrag(getPointerPos(e));
+  }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    if (dragging) moveDrag(getPointerPos(e));
+  }, { passive: false });
+  canvas.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    if (dragging) endDrag(getPointerPos(e));
+  }, { passive: false });
+  canvas.addEventListener('touchcancel', (e) => {
+    resetDrag();
+  }, { passive: false });
+
+  // ---------- Drawing ----------
+  function drawRing() {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(ringCenter.x, ringCenter.y, ringRadius, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#c7d0de';
+    ctx.setLineDash([2, 8]);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function strokePath(points, color) {
+    if (points.length < 2) return;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // glow
+    ctx.shadowColor = COLOR_GLOW[color];
+    ctx.shadowBlur = 14;
+
+    ctx.strokeStyle = COLORS[color];
+    ctx.lineWidth = LINE_WIDTH;
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i].x, points[i].y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawNode(node) {
+    const isUsed = isColorAlreadyLocked(node.color);
+    ctx.save();
+
+    // outer glow ring
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, NODE_RADIUS + 6, 0, Math.PI * 2);
+    ctx.fillStyle = isUsed ? 'rgba(0,0,0,0.03)' : COLOR_GLOW[node.color];
+    ctx.fill();
+
+    // main node
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, NODE_RADIUS, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS[node.color];
+    ctx.fill();
+
+    // inner highlight
+    ctx.beginPath();
+    ctx.arc(node.x - 4, node.y - 4, NODE_RADIUS / 3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fill();
+
+    // white ring border for inner-type nodes to distinguish start points
+    if (node.type === 'inner') {
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, NODE_RADIUS + 3, 0, Math.PI * 2);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    drawRing();
+
+    // locked lines
+    for (const line of lockedLines) {
+      strokePath([line.from, line.to], line.color);
+    }
+
+    // active drag path
+    if (dragging && dragPath.length) {
+      const points = dragPath.slice();
+      if (dragCurrentPos) points.push(dragCurrentPos);
+      strokePath(points, dragColor);
+    }
+
+    // nodes on top
+    for (const node of nodes) {
+      drawNode(node);
+    }
+
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+
+  // ---------- Progress / Win ----------
+  const iqFill = document.getElementById('iqFill');
+  const iqPercent = document.getElementById('iqPercent');
+  const winOverlay = document.getElementById('winOverlay');
+
+  function updateProgress() {
+    const pct = Math.round((lockedLines.length / REQUIRED_COLORS.length) * 100);
+    iqFill.style.width = pct + '%';
+    iqPercent.textContent = 'Progress: ' + pct + '%';
+  }
+
+  function checkWin() {
+    const connectedColors = new Set(lockedLines.map(l => l.color));
+    const allConnected = REQUIRED_COLORS.every(c => connectedColors.has(c));
+    if (allConnected && lockedLines.length === REQUIRED_COLORS.length) {
+      won = true;
+      setTimeout(() => winOverlay.classList.add('show'), 250);
+    }
+  }
+
+  function resetLevel() {
+    lockedLines = [];
+    resetDrag();
+    won = false;
+    winOverlay.classList.remove('show');
+    updateProgress();
+  }
+
+  document.getElementById('resetBtn').addEventListener('click', resetLevel);
+  document.getElementById('overlayResetBtn').addEventListener('click', resetLevel);
+
+  updateProgress();
+})();
+</script>
+</body>
+</html>
